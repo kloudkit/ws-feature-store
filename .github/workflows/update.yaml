@@ -10,6 +10,7 @@ jobs:
   update:
     name: 🔄 Update versions & checksums
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: 📥 Checkout repository
