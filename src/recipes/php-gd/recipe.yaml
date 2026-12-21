@@ -1,5 +1,5 @@
 context:
-  entry: ${{ load_from_file(env.get("STORE")).kloudkit["php-gd"] }}
+  entry: ${{ load_from_file(env.get("STORE", default="src/store.yaml")).kloudkit["php-gd"] }}
   line: ${{ (entry.version | split("."))[0] }}.${{ (entry.version | split("."))[1] }}
 
 package:

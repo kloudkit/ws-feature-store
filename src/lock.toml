@@ -1,0 +1,8 @@
+[workspace]
+name = "store"
+channels = ["../output", "conda-forge"]
+platforms = ["linux-64", "linux-aarch64"]
+channel-priority = "strict"
+
+[dependencies]
+conda-forge-repodata-patches = "*"

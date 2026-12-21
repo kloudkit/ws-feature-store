@@ -82,7 +82,6 @@ def test_anonymous_push_is_refused(request, fixture, url):
 
 def test_published_channel_installs_only_with_credentials(docker_sidecar, pixi, tls, project_root, tmp_path):
   port = available_port()
-  htpasswd = docker_sidecar("httpd", detach=False, entrypoint="htpasswd", command=["-Bbn", "ci", "secret"])
   docker_sidecar(
     "registry",
     publish=[(port, 443)],
@@ -95,13 +94,12 @@ def test_published_channel_installs_only_with_credentials(docker_sidecar, pixi, 
       "REGISTRY_AUTH_HTPASSWD_REALM": "store",
       "REGISTRY_AUTH_HTPASSWD_PATH": "/auth/htpasswd",
     },
-    volumes=[(tls, "/tls"), InlineVolume("/auth/htpasswd", htpasswd)],
+    volumes=[(tls, "/tls"), InlineVolume("/auth/htpasswd", "ci:$2y$05$aGKml903VuvYbyTKeUSCHuSBQCCHRe2camV45JwORtXdPH50n.Y3u")],
     probe=LogProbe("listening on"),
   )
 
   channel = tmp_path / "one" / "conda-forge"
-  for subdir in SUBDIRS:
-    (channel / subdir).mkdir(parents=True)
+  (channel / "linux-64").mkdir(parents=True)
   gh = next((project_root.parent / "channels/conda-forge/linux-64").glob("gh-[0-9]*.conda"))
   (channel / "linux-64" / gh.name).write_bytes(gh.read_bytes())
 

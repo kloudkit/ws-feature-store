@@ -17,8 +17,7 @@ go-yq = ">=4.55.1,<5"
 jq = ">=1.8.2,<2"
 
 [feature.test.dependencies]
-python = "3.13.*"
-pytest = ">=9"
+python = "*"
 
 [feature.test.pypi-dependencies]
 testshed = ">=0.2.1"

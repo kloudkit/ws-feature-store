@@ -1,8 +1,6 @@
 # syntax=docker/dockerfile:1.29
 
-# renovate: datasource=docker depName=ghcr.io/kloudkit/base-image
 ARG base_tag=v0.1.10
-# renovate: datasource=docker depName=ghcr.io/project-zot/zot
 ARG zot_tag=v2.1.24
 
 FROM ghcr.io/project-zot/zot:${zot_tag} AS zot

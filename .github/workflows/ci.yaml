@@ -14,7 +14,6 @@ jobs:
     name: 🧹 Lint
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    if: github.actor != 'renovate[bot]'
     steps:
       - name: 📥 Checkout repository
         uses: actions/checkout@v7
@@ -26,8 +25,7 @@ jobs:
     name: 📦 Packages ${{ matrix.subdir }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
-    needs:
-      - lint
+    needs: lint
 
     strategy:
       matrix:
@@ -45,16 +43,13 @@ jobs:
         uses: prefix-dev/setup-pixi@v0.11.4
 
       - name: 📦 Build and test the KloudKIT packages
-        run: |
-          pixi run build
-          find output -mindepth 2 -maxdepth 2 -name '*.conda' \
-            | tar -cf "packages-${{ matrix.subdir }}.tar" -T -
+        run: pixi run build
 
       - name: 📤 Upload packages
         uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.subdir }}
-          path: packages-${{ matrix.subdir }}.tar
+          path: output/*/*.conda
           if-no-files-found: error
           retention-days: 1
 
@@ -62,15 +57,14 @@ jobs:
     name: 🏪 Store
     runs-on: ubuntu-26.04
     timeout-minutes: 90
-    needs:
-      - packages
+    needs: packages
 
     permissions:
       contents: read
       packages: write
 
     env:
-      IMAGE: ghcr.io/${{ github.repository }}
+      TAG: ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
 
     steps:
       - name: 📥 Checkout repository
@@ -90,22 +84,13 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           pattern: packages-*
+          path: output
           merge-multiple: true
 
       - name: 📚 Collect and publish both channels
         run: |
-          for archive in packages-*.tar; do tar -xf "${archive}"; done
           pixi run collect
           pixi run publish --oci-layout store
-
-      - name: 📅 Generate date tag
-        id: date
-        run: |
-          if [[ "${{ inputs.monthly }}" == "true" ]]; then
-            echo "version=v$(date +'%Y.%m')" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=v$(date +'%Y.%m.%d')" >> "$GITHUB_OUTPUT"
-          fi
 
       - uses: docker/setup-buildx-action@v4
 
@@ -116,40 +101,24 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 📃 Docker metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.IMAGE }}
-          flavor: |
-            latest=false
-          tags: |
-            type=sha
-
       - name: 🐳 Docker Build & Push
         uses: docker/build-push-action@v7
-        env:
-          DOCKER_BUILD_SUMMARY: true
         with:
           context: .
-          labels: ${{ steps.meta.outputs.labels }}
           platforms: linux/amd64,linux/arm64
           provenance: false
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ env.TAG }}
 
       - name: 🧪 Test the store
         run: pixi run test
         env:
           PYTEST_ADDOPTS: >-
-            --shed-image=${{ steps.meta.outputs.tags }}
+            --shed-image=${{ env.TAG }}
             --shed-pull-policy=always
 
       - name: 🏷️ Tag the image by date
-        env:
-          TAG: ${{ steps.meta.outputs.tags }}
-          VERSION: ${{ steps.date.outputs.version }}
-        run: docker buildx imagetools create -t "${IMAGE}:${VERSION}" "${TAG}"
+        run: docker buildx imagetools create -t "${TAG%:*}:v$(date ${{ inputs.monthly && '+%Y.%m' || '+%Y.%m.%d' }})" "${TAG}"
 
       - name: 🔄 Sync store.yaml to ws-meta
         uses: kloudkit/ws-meta/.github/actions/sync@main

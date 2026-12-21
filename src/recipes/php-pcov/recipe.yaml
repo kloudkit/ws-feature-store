@@ -1,5 +1,5 @@
 context:
-  entry: ${{ load_from_file(env.get("STORE")).kloudkit["php-pcov"] }}
+  entry: ${{ load_from_file(env.get("STORE", default="src/store.yaml")).kloudkit["php-pcov"] }}
 
 package:
   name: php-pcov

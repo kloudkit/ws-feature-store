@@ -1,4 +1,3 @@
-import re
 import subprocess
 
 from kloudkit.testshed import HttpProbe, InlineVolume
@@ -69,6 +68,6 @@ def pixi(docker_module_sidecar, tls):
 @pytest.fixture(scope="module")
 def client(pixi, store, offline, project_root):
   manifest = (project_root.parent / "lock/pixi.toml").read_text()
-  channels = 'channels = ["oci://fs.internal/kloudkit", "oci://fs.internal/conda-forge"]'
+  manifest = manifest.replace('"../output"', '"oci://fs.internal/kloudkit"').replace('"conda-forge"', '"oci://fs.internal/conda-forge"')
 
-  return pixi(InlineVolume("/work/pixi.toml", re.sub(r"(?m)^channels = .*", channels, manifest)), networks=[offline])
+  return pixi(InlineVolume("/work/pixi.toml", manifest), networks=[offline])

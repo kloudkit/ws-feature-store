@@ -1,5 +1,5 @@
 context:
-  entry: ${{ load_from_file(env.get("STORE")).kloudkit[name] }}
+  entry: ${{ load_from_file(env.get("STORE", default="src/store.yaml")).kloudkit[name] }}
   arch: ${{ "arm64" if target_platform == "linux-aarch64" else "amd64" }}
   plugin: ${{ entry.plugin | default("") }}
   depends: ${{ entry.depends | default("") }}

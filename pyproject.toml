@@ -3,6 +3,5 @@ addopts = "--strict-markers --shed --shed-image=ws-feature-store:test --shed-pul
 testpaths = ["tests"]
 
 [tool.testshed.images]
-httpd = { image = "httpd:2.4-alpine" }
 pixi = { image = "ghcr.io/prefix-dev/pixi:0.87.0-trixie-slim" }
 registry = { image = "registry:3" }

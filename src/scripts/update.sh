@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."
 store="${STORE:-src/store.yaml}"
 
 sha256() {
   curl -fsSL --retry 5 --retry-all-errors "$1" | sha256sum | cut -d' ' -f1
 }
 
-for name in $(yq '.kloudkit | keys | .[]' "${store}"); do
-  entry=".kloudkit.\"${name}\""
-  url="$(yq "${entry}.url" "${store}")"
-  current="$(yq "${entry}.version" "${store}")"
+yq '.kloudkit | to_entries[] | [.key, .value.url, .value.version] | @tsv' "${store}" | while IFS=$'\t' read -r name url current; do
   tag="$(grep -oE '[^/]*\{version\}[^/]*' <<< "${url}" | head -1)"
   line="$([[ "${name}" == php-gd ]] && echo "${current%.*}." || true)"
   version="$(git ls-remote --tags --refs "https://github.com/$(cut -d/ -f4,5 <<< "${url}")" \
@@ -25,11 +21,10 @@ for name in $(yq '.kloudkit | keys | .[]' "${store}"); do
   if [[ "${url}" == *"{arch}"* ]]; then
     amd64="$(sha256 "${url//\{arch\}/amd64}")"
     arm64="$(sha256 "${url//\{arch\}/arm64}")"
-    AMD64="${amd64}" ARM64="${arm64}" yq -i "${entry}.sha256 = {\"linux-64\": strenv(AMD64), \"linux-aarch64\": strenv(ARM64)}" "${store}"
+    sha="{linux-64: \"${amd64}\", linux-aarch64: \"${arm64}\"}"
   else
-    sha="$(sha256 "${url}")"
-    SHA="${sha}" yq -i "${entry}.sha256 = strenv(SHA)" "${store}"
+    sha="\"$(sha256 "${url}")\""
   fi
-  VERSION="${version}" yq -i "${entry}.version = strenv(VERSION)" "${store}"
+  version="${version}" sha="${sha}" yq -i ".kloudkit.\"${name}\" |= (.version = strenv(version) | .sha256 = env(sha) | (.sha256 | select(tag == \"!!map\")) style=\"\")" "${store}"
   echo "${name}: ${current} -> ${version}"
 done
