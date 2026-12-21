@@ -1,45 +1,38 @@
 context:
-  name: ${{ env.get("STORE_NAME") }}
-  version: ${{ env.get("STORE_VERSION") }}
-  url: ${{ env.get("STORE_URL") }}
-  bin: ${{ env.get("STORE_BIN", default="") }}
-  plugin: ${{ env.get("STORE_PLUGIN", default="") }}
-  noarch: ${{ env.get("STORE_NOARCH", default="") }}
-  depends: ${{ env.get("STORE_DEPENDS", default="") }}
-  test_args: ${{ env.get("STORE_TEST") }}
+  entry: ${{ load_from_file(env.get("STORE")).kloudkit[name] }}
+  arch: ${{ "arm64" if target_platform == "linux-aarch64" else "amd64" }}
+  plugin: ${{ entry.plugin | default("") }}
+  depends: ${{ entry.depends | default("") }}
+  noarch: ${{ entry.noarch | default(false) }}
 
 package:
   name: ${{ name }}
-  version: ${{ version }}
+  version: ${{ entry.version }}
 
 source:
-  url: ${{ url }}
-  sha256: ${{ env.get("STORE_SHA256") }}
+  url: ${{ entry.url | replace("{version}", entry.version) | replace("{arch}", arch) }}
+  sha256: ${{ entry.sha256 if entry.sha256 is string else entry.sha256[target_platform] }}
   target_directory: payload
 
 build:
   number: 0
-  noarch: ${{ "generic" if noarch == "true" }}
+  noarch: ${{ "generic" if noarch }}
+  skip: ${{ noarch and target_platform != "linux-64" }}
   dynamic_linking:
     binary_relocation: false
   prefix_detection:
     ignore: true
   script:
     env:
-      BIN: ${{ bin }}
+      BIN: ${{ entry.bin | default("") }}
       PLUGIN: ${{ plugin }}
-      FILE: ${{ url | split("/") | last }}
     content: |
-      set -euo pipefail
       cd payload
       if [ -n "${PLUGIN:-}" ]; then
-        dir="$(dirname "$(find . -name plugin.yaml -print -quit)")"
-        mkdir -p "$PREFIX/share/helm/plugins/$PLUGIN"
-        cp -R "$dir/." "$PREFIX/share/helm/plugins/$PLUGIN/"
-      elif [ -f "$FILE" ]; then
-        install -Dm755 "$FILE" "$PREFIX/bin/$BIN"
+        mkdir -p "$PREFIX/share/helm/plugins"
+        cp -R . "$PREFIX/share/helm/plugins/$PLUGIN"
       else
-        install -Dm755 "$(find . -type f -name "$BIN" -print -quit)" "$PREFIX/bin/$BIN"
+        install -Dm755 "$(find . -type f \( -name "$BIN" -o -name "$BIN-*" -o -name "$BIN.*" \) -print -quit)" "$PREFIX/bin/$BIN"
       fi
 
 requirements:
@@ -50,21 +43,13 @@ requirements:
 tests:
   - if: plugin
     then:
-      package_contents:
-        files:
-          - share/helm/plugins/${{ plugin }}/plugin.yaml
-    else:
-      package_contents:
-        bin:
-          - ${{ bin }}
-  - if: plugin
-    then:
       script:
+        - test -f "$PREFIX/share/helm/plugins/${{ plugin }}/plugin.yaml"
         - test ! -e "$PREFIX/share/helm/plugins/${{ plugin }}/build_env.sh"
     else:
       script:
-        - ${{ bin }} ${{ test_args }}
+        - ${{ entry.bin }} ${{ entry.test | default("--version") }}
 
 about:
-  homepage: ${{ url }}
-  summary: ${{ name }} ${{ version }} repacked from its upstream release by KloudKIT
+  homepage: ${{ entry.url }}
+  summary: ${{ name }} repacked from its upstream release by KloudKIT

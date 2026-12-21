@@ -37,9 +37,8 @@ kloudkit:
     bin: composer
     noarch: true
     depends: php
-    url: https://getcomposer.org/download/{version}/composer.phar
-    sha256:
-      noarch: "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+    url: https://github.com/composer/composer/releases/download/{version}/composer.phar
+    sha256: 564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de
   cr:
     version: "1.10.1"
     bin: cr
@@ -81,13 +80,13 @@ kloudkit:
   php-gd:
     version: "8.5.14"
     recipe: php-gd
-    url: https://www.php.net/distributions/php-{version}.tar.xz
-    sha256: "1aa2b57cb65747377cb76c54c21780b6fb5b1906af431f8e2812e5ab3435e17e"
+    url: https://github.com/php/php-src/archive/refs/tags/php-{version}.tar.gz
+    sha256: "d0adc061d393462c185bdea1cb597ae96670b7e18bb4968da0d7be0910fd8292"
   php-pcov:
     version: "1.0.12"
     recipe: php-pcov
-    url: https://pecl.php.net/get/pcov-{version}.tgz
-    sha256: "23255c8c9335a9636ccb743f5302436a97a582a0bbde9869485be911bbc15da8"
+    url: https://github.com/krakjoe/pcov/archive/refs/tags/v{version}.tar.gz
+    sha256: "fdd07cad8e2ff42f0c9f095d84aeef11dab0fde7a008805f61883cbcb1b3f12b"
   talosctl:
     version: "1.14.8"
     bin: talosctl

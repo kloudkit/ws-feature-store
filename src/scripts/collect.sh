@@ -4,15 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 store="${STORE:-src/store.yaml}"
 root="${PWD}"
-subdirs=(linux-64 linux-aarch64 noarch)
 forge=channels/conda-forge
+cdn=https://conda.anaconda.org/conda-forge
 
-for dir in output channels/kloudkit "${forge}"; do
-  for subdir in "${subdirs[@]}"; do
-    mkdir -p "${dir}/${subdir}"
-  done
-done
-mkdir -p lock
+mkdir -p lock {output,channels/kloudkit,"${forge}"}/{linux-64,linux-aarch64,noarch}
 rattler-index fs --force output
 
 missing="$(yq -o json "${store}" | jq -r --slurpfile x64 output/linux-64/repodata.json \
@@ -66,33 +61,20 @@ TOML
 rm -f lock/pixi.lock
 pixi lock --manifest-path lock/pixi.toml
 
-yq -o json '.packages' lock/pixi.lock | jq -r '
-  .[] | .conda // empty
-  | select(startswith("https://conda.anaconda.org/conda-forge/"))
-' > lock/urls.txt
-yq -o json '.packages' lock/pixi.lock | jq -r '
-  .[] | select(.conda // "" | startswith("https://conda.anaconda.org/conda-forge/"))
-  | "\(.sha256)  \(.conda | split("/")[-2:] | join("/"))"
-' > lock/sha256.txt
+yq -o json '.packages' lock/pixi.lock > lock/packages.json
+jq -r --arg cdn "${cdn}/" '.[] | select(.conda // "" | startswith($cdn)) | "\(.sha256)  \(.conda | ltrimstr($cdn))"' \
+  lock/packages.json > lock/sha256.txt
 cut -d' ' -f3 lock/sha256.txt | sort > lock/expected.txt
 
-(cd "${forge}" && find . -mindepth 2 -type f \( -name '*.conda' -o -name '*.tar.bz2' \) -printf '%P\n') \
-  | sort | comm -23 - lock/expected.txt | sed "s|^|${forge}/|" | xargs -r rm -f
-
-fetch() {
-  local url="$1" dest="${forge}/${1#https://conda.anaconda.org/conda-forge/}"
-  [[ -f "${dest}" ]] && return
-  curl -fsSL --retry 5 --retry-all-errors -o "${dest}.part" "${url}" \
-    && mv "${dest}.part" "${dest}"
+downloaded() {
+  (cd "${forge}" && find . -mindepth 2 -type f \( -name '*.conda' -o -name '*.tar.bz2' \) -printf '%P\n' | sort)
 }
-export -f fetch
-export forge
-xargs -P "${COLLECT_JOBS:-8}" -I{} bash -c 'fetch "$@"' _ {} < lock/urls.txt
 
+downloaded | comm -23 - lock/expected.txt | sed "s|^|${forge}/|" | xargs -r rm -f
+comm -13 <(downloaded) lock/expected.txt | xargs -r -P "${COLLECT_JOBS:-8}" -I{} \
+  curl -fsSL --retry 5 --retry-all-errors -o "${forge}/{}" "${cdn}/{}"
 (cd "${forge}" && sha256sum --quiet -c "${root}/lock/sha256.txt")
-(cd "${forge}" && find . -mindepth 2 -type f \( -name '*.conda' -o -name '*.tar.bz2' \) -printf '%P\n') \
-  | sort | diff -u lock/expected.txt - \
-  || { echo "downloaded files differ from lock/pixi.lock" >&2; exit 1; }
+downloaded | diff -u lock/expected.txt - || { echo "downloaded files differ from lock/pixi.lock" >&2; exit 1; }
 
 read -r patch_url patch_sha256 < <(pixi search -p noarch --json conda-forge-repodata-patches \
   | jq -r '.noarch | max_by(.timestamp) | "\(.url) \(.sha256)"')
@@ -101,9 +83,9 @@ curl -fsSL --retry 5 --retry-all-errors -o "${patches}" "${patch_url}"
 echo "${patch_sha256}  ${patches}" | sha256sum --quiet -c
 
 rm -f channels/kloudkit/*/*.conda
-yq -o json '.packages' lock/pixi.lock | jq -r '
+jq -r '
   .[] | .conda // empty | select(test("/output/[^/]+/[^/]+$")) | sub("^.*/output/"; "")
-' | sort -u | while read -r file; do
+' lock/packages.json | sort -u | while read -r file; do
   cp "output/${file}" "channels/kloudkit/${file}"
 done
 

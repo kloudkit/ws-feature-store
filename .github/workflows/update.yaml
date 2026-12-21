@@ -23,8 +23,6 @@ jobs:
 
       - name: 🔄 Update store.yaml
         run: pixi run update
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 📝 Commit changes
         uses: kloudkit/ws-meta/.github/actions/commit-and-push@main

@@ -1,18 +1,17 @@
 context:
-  version: ${{ env.get("STORE_VERSION") }}
+  entry: ${{ load_from_file(env.get("STORE")).kloudkit["php-pcov"] }}
 
 package:
   name: php-pcov
-  version: ${{ version }}
+  version: ${{ entry.version }}
 
 source:
-  url: ${{ env.get("STORE_URL") }}
-  sha256: ${{ env.get("STORE_SHA256") }}
+  url: ${{ entry.url | replace("{version}", entry.version) }}
+  sha256: ${{ entry.sha256 }}
 
 build:
   number: 0
   script:
-    - cd pcov-${{ version }}
     - phpize
     - ./configure --with-php-config="$PREFIX/bin/php-config" --enable-pcov
     - make -j"$CPU_COUNT"

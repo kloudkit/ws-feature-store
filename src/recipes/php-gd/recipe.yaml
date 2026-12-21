@@ -1,13 +1,14 @@
 context:
-  version: ${{ env.get("STORE_VERSION") }}
+  entry: ${{ load_from_file(env.get("STORE")).kloudkit["php-gd"] }}
+  line: ${{ (entry.version | split("."))[0] }}.${{ (entry.version | split("."))[1] }}
 
 package:
   name: php-gd
-  version: ${{ version }}
+  version: ${{ entry.version }}
 
 source:
-  url: ${{ env.get("STORE_URL") }}
-  sha256: ${{ env.get("STORE_SHA256") }}
+  url: ${{ entry.url | replace("{version}", entry.version) }}
+  sha256: ${{ entry.sha256 }}
 
 build:
   number: 0
@@ -26,7 +27,7 @@ requirements:
     - autoconf
     - make
   host:
-    - php
+    - php ${{ line }}.*
     - libgd
   run:
     - ${{ pin_compatible("php", lower_bound="x.x", upper_bound="x.x") }}

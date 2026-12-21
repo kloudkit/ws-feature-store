@@ -7,11 +7,7 @@
   },
   "http": {
     "address": "0.0.0.0",
-    "port": "443",
-    "tls": {
-      "cert": "/etc/zot/tls/tls.crt",
-      "key": "/etc/zot/tls/tls.key"
-    },
+    "port": "80",
     "accessControl": {
       "repositories": {
         "**": {

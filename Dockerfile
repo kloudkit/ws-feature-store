@@ -15,8 +15,9 @@ COPY --from=zot \
   /usr/local/bin/zot-linux-${TARGETARCH} \
   /usr/local/bin/zot
 COPY src/zot.json /etc/zot/config.json
+COPY src/entrypoint.sh /usr/local/bin/entrypoint
 COPY store /var/lib/registry
 
-EXPOSE 443
+EXPOSE 80 443
 
-ENTRYPOINT ["zot", "serve", "/etc/zot/config.json"]
+ENTRYPOINT ["entrypoint"]
