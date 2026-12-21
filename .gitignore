@@ -5,5 +5,4 @@ __pycache__/
 channels/
 lock/
 output/
-src/private.asc
 store/
