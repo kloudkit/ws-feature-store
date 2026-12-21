@@ -1,15 +1,14 @@
 import json
 import os
-import socket
 import subprocess
 
 from kloudkit.testshed import InlineVolume, LogProbe
+from kloudkit.testshed.utils.network import available_port
 
 import pytest
 
 
 ACCEPT = "Accept: application/vnd.oci.image.manifest.v1+json"
-CHANNELS = 'channels = ["oci://fs.internal/kloudkit", "oci://fs.internal/conda-forge"]'
 SUBDIRS = ("linux-64", "linux-aarch64", "noarch")
 
 
@@ -46,19 +45,13 @@ def test_every_published_record_has_a_manifest(store, channel, subdir):
   assert not missing
 
 
-def test_store_alone_locks_every_line_for_both_subdirs(client):
-  client.execute(f"mkdir -p /work && sed 's|^channels = .*|{CHANNELS}|' /lock/pixi.toml > /work/pixi.toml")
-  client.execute("pixi lock --manifest-path /work/pixi.toml")
+def test_store_alone_locks_both_subdirs_and_installs_every_line(client):
+  client.execute("pixi install --all", workdir="/work")
 
   lock = client.fs("/work/pixi.lock")
 
   assert "oci://fs.internal/" in lock
   assert "linux-aarch64" in lock
-
-
-def test_every_line_installs_on_linux_64(client):
-  client.execute(f"mkdir -p /install && sed 's|^channels = .*|{CHANNELS}|' /lock/pixi.toml > /install/pixi.toml")
-  client.execute("pixi install --all --manifest-path /install/pixi.toml")
 
 
 def test_pixi_global_installs_gh_offline(client):
@@ -87,11 +80,8 @@ def test_anonymous_push_is_refused(request, fixture, url):
   assert container.http_status(f"{url}/v2/kloudkit/push/blobs/uploads/", "-k", "-X", "POST") == 401
 
 
-def test_published_channel_installs_only_with_credentials(docker_sidecar, tls, project_root, tmp_path):
-  with socket.socket() as sock:
-    sock.bind(("127.0.0.1", 0))
-    port = sock.getsockname()[1]
-
+def test_published_channel_installs_only_with_credentials(docker_sidecar, pixi, tls, project_root, tmp_path):
+  port = available_port()
   htpasswd = docker_sidecar("httpd", detach=False, entrypoint="htpasswd", command=["-Bbn", "ci", "secret"])
   docker_sidecar(
     "registry",
@@ -125,12 +115,7 @@ def test_published_channel_installs_only_with_credentials(docker_sidecar, tls, p
   )
 
   auth = {"registry.internal": {"BasicHTTP": {"username": "ci", "password": "secret"}}}
-  client = docker_sidecar(
-    "pixi",
-    command=["sleep", "infinity"],
-    envs={"SSL_CERT_FILE": "/ca.crt"},
-    volumes=[(tls / "tls.crt", "/ca.crt"), InlineVolume("/auth.json", json.dumps(auth))],
-  )
+  client = pixi(InlineVolume("/auth.json", json.dumps(auth)))
   install = "pixi global install -c oci://registry.internal/one/conda-forge gh"
 
   assert "authentication" in client.execute(install, check=False).output

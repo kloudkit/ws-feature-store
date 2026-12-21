@@ -51,5 +51,4 @@ tests:
         - ${{ entry.bin }} ${{ entry.test | default("--version") }}
 
 about:
-  homepage: ${{ entry.url }}
   summary: ${{ name }} repacked from its upstream release by KloudKIT

@@ -1,8 +1,9 @@
 .pixi/
+.pytest_cache/
 CLAUDE.md
+__pycache__/
 channels/
 lock/
-manifest.json
 output/
 src/private.asc
 store/

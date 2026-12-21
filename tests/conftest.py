@@ -1,8 +1,7 @@
+import re
 import subprocess
 
-from python_on_whales import docker
-
-from kloudkit.testshed import HttpProbe
+from kloudkit.testshed import HttpProbe, InlineVolume
 
 import pytest
 
@@ -39,7 +38,7 @@ def offline(shed_state):
 
   yield network
 
-  docker.network.remove(network)
+  subprocess.run(["docker", "network", "rm", network], check=True, capture_output=True)
 
 
 @pytest.fixture(scope="module")
@@ -54,11 +53,22 @@ def store(docker_module_sidecar, offline, tls):
 
 
 @pytest.fixture(scope="module")
-def client(docker_module_sidecar, store, offline, tls, project_root):
-  return docker_module_sidecar(
-    "pixi",
-    networks=[offline],
-    command=["sleep", "infinity"],
-    envs={"SSL_CERT_FILE": "/ca.crt"},
-    volumes=[(tls / "tls.crt", "/ca.crt"), (project_root.parent / "lock", "/lock")],
-  )
+def pixi(docker_module_sidecar, tls):
+  def start(*volumes, **kwargs):
+    return docker_module_sidecar(
+      "pixi",
+      command=["sleep", "infinity"],
+      envs={"SSL_CERT_FILE": "/ca.crt"},
+      volumes=[(tls / "tls.crt", "/ca.crt"), *volumes],
+      **kwargs,
+    )
+
+  return start
+
+
+@pytest.fixture(scope="module")
+def client(pixi, store, offline, project_root):
+  manifest = (project_root.parent / "lock/pixi.toml").read_text()
+  channels = 'channels = ["oci://fs.internal/kloudkit", "oci://fs.internal/conda-forge"]'
+
+  return pixi(InlineVolume("/work/pixi.toml", re.sub(r"(?m)^channels = .*", channels, manifest)), networks=[offline])

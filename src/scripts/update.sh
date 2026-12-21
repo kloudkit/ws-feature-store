@@ -23,10 +23,12 @@ for name in $(yq '.kloudkit | keys | .[]' "${store}"); do
   url="${url//\{version\}/${version}}"
 
   if [[ "${url}" == *"{arch}"* ]]; then
-    SHA="$(sha256 "${url//\{arch\}/amd64}")" yq -i "${entry}.sha256.linux-64 = strenv(SHA)" "${store}"
-    SHA="$(sha256 "${url//\{arch\}/arm64}")" yq -i "${entry}.sha256.linux-aarch64 = strenv(SHA)" "${store}"
+    amd64="$(sha256 "${url//\{arch\}/amd64}")"
+    arm64="$(sha256 "${url//\{arch\}/arm64}")"
+    AMD64="${amd64}" ARM64="${arm64}" yq -i "${entry}.sha256 = {\"linux-64\": strenv(AMD64), \"linux-aarch64\": strenv(ARM64)}" "${store}"
   else
-    SHA="$(sha256 "${url}")" yq -i "${entry}.sha256 = strenv(SHA)" "${store}"
+    sha="$(sha256 "${url}")"
+    SHA="${sha}" yq -i "${entry}.sha256 = strenv(SHA)" "${store}"
   fi
   VERSION="${version}" yq -i "${entry}.version = strenv(VERSION)" "${store}"
   echo "${name}: ${current} -> ${version}"
