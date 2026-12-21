@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
-store="${STORE:-store.yaml}"
+cd "$(dirname "$0")/../.."
+store="${STORE:-src/store.yaml}"
 
 case "${SUBDIR:-$(uname -m)}" in
   x86_64 | linux-64) subdir=linux-64 arch=amd64 ;;
@@ -53,7 +53,7 @@ for name in $(yq '.kloudkit | keys | .[]' "${store}"); do
   STORE_DEPENDS="$(field depends)" \
   STORE_TEST="${test:---version}" \
     rattler-build build \
-      --recipe "recipes/${recipe:-repack}/recipe.yaml" \
+      --recipe "src/recipes/${recipe:-repack}/recipe.yaml" \
       --target-platform "${subdir}" \
       --test native \
       --output-dir output \

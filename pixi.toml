@@ -4,11 +4,11 @@ channels = ["conda-forge"]
 platforms = ["linux-64", "linux-aarch64"]
 
 [tasks]
-build = "scripts/build.sh"
-collect = "scripts/collect.sh"
-publish = "scripts/publish.sh"
-check = "scripts/check.sh"
-update = "scripts/update.sh"
+build = "src/scripts/build.sh"
+collect = "src/scripts/collect.sh"
+publish = "src/scripts/publish.sh"
+check = "src/scripts/check.sh"
+update = "src/scripts/update.sh"
 
 [dependencies]
 rattler-build = ">=0.81.0,<0.82"

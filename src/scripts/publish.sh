@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 channels="${CHANNELS:-channels}"
-scripts="${PWD}/scripts"
+scripts="${PWD}/src/scripts"
 
 usage() {
   echo "usage: $0 <registry>[/<prefix>] | --oci-layout <dir>" >&2

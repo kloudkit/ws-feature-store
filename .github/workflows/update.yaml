@@ -30,7 +30,7 @@ jobs:
         uses: kloudkit/ws-meta/.github/actions/commit-and-push@main
         with:
           message: 🔄 Update repacked package versions & checksums
-          paths: store.yaml
+          paths: src/store.yaml
 
       - name: 🚀 Trigger build
         run: gh workflow run ci.yaml -f monthly=true

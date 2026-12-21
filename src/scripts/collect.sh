@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
-store="${STORE:-store.yaml}"
+cd "$(dirname "$0")/../.."
+store="${STORE:-src/store.yaml}"
 root="${PWD}"
 subdirs=(linux-64 linux-aarch64 noarch)
 forge=channels/conda-forge
@@ -14,6 +14,21 @@ for dir in output channels/kloudkit "${forge}"; do
 done
 mkdir -p lock
 rattler-index fs --force output
+
+missing="$(yq -o json "${store}" | jq -r --slurpfile x64 output/linux-64/repodata.json \
+  --slurpfile arm output/linux-aarch64/repodata.json --slurpfile any output/noarch/repodata.json '
+  def names($r): [$r[0] | (.packages // {}), (.["packages.conda"] // {}) | .[].name];
+  .kloudkit // {} | to_entries[]
+  | .key as $name
+  | (if .value.noarch then [["noarch", $any]] else [["linux-64", $x64], ["linux-aarch64", $arm]] end)[]
+  | select(names(.[1]) | index($name) | not)
+  | "output/\(.[0]): \($name)"
+')"
+if [[ -n "${missing}" ]]; then
+  echo "kloudkit packages not built (run build for each subdir):" >&2
+  echo "${missing}" >&2
+  exit 1
+fi
 
 {
   cat <<TOML
@@ -48,6 +63,7 @@ TOML
   '
 } > lock/pixi.toml
 
+rm -f lock/pixi.lock
 pixi lock --manifest-path lock/pixi.toml
 
 yq -o json '.packages' lock/pixi.lock | jq -r '
@@ -78,10 +94,18 @@ xargs -P "${COLLECT_JOBS:-8}" -I{} bash -c 'fetch "$@"' _ {} < lock/urls.txt
   | sort | diff -u lock/expected.txt - \
   || { echo "downloaded files differ from lock/pixi.lock" >&2; exit 1; }
 
-for subdir in "${subdirs[@]}"; do
-  rm -f "channels/kloudkit/${subdir}"/*.conda
-  find "output/${subdir}" -maxdepth 1 -name '*.conda' -exec cp {} "channels/kloudkit/${subdir}/" \;
+read -r patch_url patch_sha256 < <(pixi search -p noarch --json conda-forge-repodata-patches \
+  | jq -r '.noarch | max_by(.timestamp) | "\(.url) \(.sha256)"')
+patches="${forge}/noarch/${patch_url##*/}"
+curl -fsSL --retry 5 --retry-all-errors -o "${patches}" "${patch_url}"
+echo "${patch_sha256}  ${patches}" | sha256sum --quiet -c
+
+rm -f channels/kloudkit/*/*.conda
+yq -o json '.packages' lock/pixi.lock | jq -r '
+  .[] | .conda // empty | select(test("/output/[^/]+/[^/]+$")) | sub("^.*/output/"; "")
+' | sort -u | while read -r file; do
+  cp "output/${file}" "channels/kloudkit/${file}"
 done
 
 rattler-index fs --force channels/kloudkit
-rattler-index fs --force "${forge}"
+rattler-index fs --force --repodata-patch "${patches##*/}" "${forge}"

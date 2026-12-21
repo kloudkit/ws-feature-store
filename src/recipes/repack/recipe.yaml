@@ -15,6 +15,7 @@ package:
 source:
   url: ${{ url }}
   sha256: ${{ env.get("STORE_SHA256") }}
+  target_directory: payload
 
 build:
   number: 0
@@ -30,6 +31,7 @@ build:
       FILE: ${{ url | split("/") | last }}
     content: |
       set -euo pipefail
+      cd payload
       if [ -n "${PLUGIN:-}" ]; then
         dir="$(dirname "$(find . -name plugin.yaml -print -quit)")"
         mkdir -p "$PREFIX/share/helm/plugins/$PLUGIN"
@@ -55,8 +57,11 @@ tests:
       package_contents:
         bin:
           - ${{ bin }}
-  - if: not plugin
+  - if: plugin
     then:
+      script:
+        - test ! -e "$PREFIX/share/helm/plugins/${{ plugin }}/build_env.sh"
+    else:
       script:
         - ${{ bin }} ${{ test_args }}
 

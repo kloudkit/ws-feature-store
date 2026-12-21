@@ -33,7 +33,7 @@ Images are tagged by build date (`vYYYY.MM` or `vYYYY.MM.DD`).
 
 ## What is in it
 
-[`store.yaml`](store.yaml) is the only place a store version is pinned:
+[`src/store.yaml`](src/store.yaml) is the only place a store version is pinned:
 
 - `conda-forge`: each package with the version lines it keeps (`dotnet: ["10.0", "11.0"]`);
   `[]` keeps the newest only.
@@ -42,7 +42,7 @@ Images are tagged by build date (`vYYYY.MM` or `vYYYY.MM.DD`).
   Repacks of upstream releases (`url` with `{version}` and `{arch}`, a `sha256` per subdir,
   `bin` or a Helm `plugin`), and `php-gd` and `php-pcov`, compiled against each kept `php` line.
 
-`scripts/update.sh` (monthly in CI) moves every `kloudkit` entry to its newest upstream release
+`src/scripts/update.sh` (monthly in CI) moves every `kloudkit` entry to its newest upstream release
 and rewrites its checksums.
 
 ## Build a store
@@ -50,31 +50,41 @@ and rewrites its checksums.
 With [pixi](https://pixi.sh) on Linux:
 
 ```sh
-pixi run build                 # recipes/ -> output/<subdir>/ for this machine
+pixi run build                 # src/recipes/ -> output/<subdir>/ for this machine
+SUBDIR=linux-aarch64 pixi run build   # cross-built, tests skipped
 pixi run collect               # lock/pixi.lock and channels/{kloudkit,conda-forge}/
 pixi run publish --oci-layout store
 docker build -t ws-feature-store .
 ```
 
-`build` builds for the machine it runs on; CI builds `linux-aarch64` on an arm runner.
+`build` builds for the machine it runs on; CI builds `linux-aarch64` natively on an arm runner.
+`collect` fails, naming the package, when a `kloudkit` entry is missing from `output/<subdir>`.
 A shorter `store.yaml` (`STORE=my-store.yaml`) builds a partial store with the same steps.
 
-`scripts/check.sh <host> [<ca.crt>]` checks a running store after `collect`: it fetches the
+`src/scripts/check.sh <host> [<ca.crt>]` checks a running store after `collect`: it fetches the
 manifest of every package in every published `repodata.json`, locks every line for
 `linux-64` and `linux-aarch64` against the store alone, installs every line on `linux-64`
 and installs `gh` with `pixi global`.
 
 ## Publish to another registry
 
-The same channels can live in any registry that serves the OCI distribution API over HTTPS
-and accepts nested repository names, such as Harbor or JFrog:
+The same channels can live in any registry, such as Harbor or JFrog, that:
+
+- serves the OCI distribution API over HTTPS with a certificate the workspaces trust;
+- accepts nested repository names and OCI 1.1 artifacts with conda's media types
+  (`application/vnd.conda.package.v2`, `application/vnd.conda.repodata.v1+json`);
+- answers with a Bearer challenge whose realm is an absolute `https://` URL, or accepts the
+  credentials directly (JFrog needs its external base URL set).
+
+The channels a workspace lists must together hold every dependency of every package in them.
 
 ```sh
 oras login registry.example.com
 pixi run publish registry.example.com/team/store
 ```
 
-Every subdir is pushed package by package, then its `repodata.json:latest`:
+Every subdir is pushed package by package, then its `repodata.json:latest`, and every channel
+publishes `noarch/repodata.json:latest`, even when it is empty:
 
 - `<channel>/<subdir>/repodata.json:latest`
 - `<channel>/<subdir>/<package>:<version>-<build>`, with `+`, `!` and `=` written as

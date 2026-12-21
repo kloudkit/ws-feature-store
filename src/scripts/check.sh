@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 host="${1:?usage: $0 <host> [<ca.crt>]}"
 ca="${2:-}"
 api="https://${host}/v2"
@@ -31,11 +31,11 @@ for channel in kloudkit conda-forge; do
     digest="$(curl -fsS -H "${accept}" "${api}/${repo}/manifests/latest" | jq -r '.layers[0].digest')"
     curl -fsSL -o "${work}/repodata/${channel}-${subdir}.json" "${api}/${repo}/blobs/${digest}"
 
-    jq -r -L scripts --arg prefix "${channel}/${subdir}" \
+    jq -r -L src/scripts --arg prefix "${channel}/${subdir}" \
       'include "oci"; oci_records[] | "\($prefix)/\(oci_name) \(oci_tag)"' \
       "${work}/repodata/${channel}-${subdir}.json" \
       | xargs -r -P 16 -L 1 bash -c 'manifest "$@"' _
-    echo "${channel}/${subdir}: $(jq -L scripts 'include "oci"; oci_records | length' \
+    echo "${channel}/${subdir}: $(jq -L src/scripts 'include "oci"; oci_records | length' \
       "${work}/repodata/${channel}-${subdir}.json") manifests"
   done
 done

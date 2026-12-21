@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
-store="${STORE:-store.yaml}"
+cd "$(dirname "$0")/../.."
+store="${STORE:-src/store.yaml}"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 
 fetch() {
-  curl -fsSL --retry 5 --retry-all-errors \
-    ${GH_TOKEN:+-H "Authorization: Bearer ${GH_TOKEN}"} "$@"
+  curl -fsSL --retry 5 --retry-all-errors "$@"
 }
 
 latest() {
@@ -17,7 +16,8 @@ latest() {
   case "${url}" in
     https://github.com/*/releases/download/*)
       repo="$(cut -d/ -f4,5 <<< "${url}")"
-      fetch "https://api.github.com/repos/${repo}/releases/latest" | jq -r '.tag_name | ltrimstr("v")'
+      fetch ${GH_TOKEN:+-H "Authorization: Bearer ${GH_TOKEN}"} \
+        "https://api.github.com/repos/${repo}/releases/latest" | jq -r '.tag_name | ltrimstr("v")'
       ;;
     https://getcomposer.org/download/*)
       fetch https://getcomposer.org/versions | jq -r '.stable[0].version'

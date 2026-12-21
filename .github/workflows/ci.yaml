@@ -107,7 +107,7 @@ jobs:
         run: |
           jq -n \
             --arg built "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --argjson names "$(yq -o json -I 0 '.[] |= keys' store.yaml)" '
+            --argjson names "$(yq -o json -I 0 '.[] |= keys' src/store.yaml)" '
               {
                 built: $built,
                 packages: [inputs
@@ -189,12 +189,12 @@ jobs:
             -v "${RUNNER_TEMP}/tls:/etc/zot/tls:ro" "${TAG}"
           mkdir -m 777 "${RUNNER_TEMP}/check"
           docker run --rm --network store \
-            -v "${PWD}:/src:ro" \
+            -v "${PWD}:/repo:ro" \
             -v "${RUNNER_TEMP}/tls/ca.crt:/ca.crt:ro" \
             -v "${RUNNER_TEMP}/check:/check" \
             -e CHECK_DIR=/check/work \
             -e PIXI_CACHE_DIR=/check/cache \
-            --entrypoint bash "${WORKSPACE_IMAGE}" /src/scripts/check.sh fs.internal /ca.crt
+            --entrypoint bash "${WORKSPACE_IMAGE}" /repo/src/scripts/check.sh fs.internal /ca.crt
           sudo rm -rf "${RUNNER_TEMP}/check"
           docker rm -f fs.internal
 
@@ -225,7 +225,7 @@ jobs:
           curl -sS --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null https://registry.internal:5000/v2/
 
           oras login --username ci --password-stdin registry.internal:5000 <<< "${password}"
-          CHANNELS=one scripts/publish.sh registry.internal:5000/one
+          CHANNELS=one src/scripts/publish.sh registry.internal:5000/one
 
           docker run --rm --network registry \
             -v "${RUNNER_TEMP}/tls/ca.crt:/ca.crt:ro" \
