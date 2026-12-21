@@ -30,21 +30,11 @@ def tls(tmp_path_factory):
   return path
 
 
-@pytest.fixture(scope="session")
-def offline(shed_state):
-  network = f"{shed_state.network}-offline"
-  subprocess.run(["docker", "network", "create", "--internal", network], check=True, capture_output=True)
-
-  yield network
-
-  subprocess.run(["docker", "network", "rm", network], check=True, capture_output=True)
-
-
 @pytest.fixture(scope="module")
-def store(docker_module_sidecar, offline, tls):
+def store(docker_module_sidecar, tls):
   return docker_module_sidecar(
     "shed",
-    networks=[offline],
+    offline=True,
     network_aliases=["fs.internal"],
     volumes=[(tls, "/etc/zot/tls")],
     probe=HttpProbe("https://localhost/v2/", command="curl -k"),
@@ -66,8 +56,8 @@ def pixi(docker_module_sidecar, tls):
 
 
 @pytest.fixture(scope="module")
-def client(pixi, store, offline, project_root):
+def client(pixi, store, project_root):
   manifest = (project_root.parent / "lock/pixi.toml").read_text()
   manifest = manifest.replace('"../output"', '"oci://fs.internal/kloudkit"').replace('"conda-forge"', '"oci://fs.internal/conda-forge"')
 
-  return pixi(InlineVolume("/work/pixi.toml", manifest), networks=[offline])
+  return pixi(InlineVolume("/work/pixi.toml", manifest), offline=True)

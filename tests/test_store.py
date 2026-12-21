@@ -2,8 +2,7 @@ import json
 import os
 import subprocess
 
-from kloudkit.testshed import InlineVolume, LogProbe
-from kloudkit.testshed.utils.network import available_port
+from kloudkit.testshed import InlineVolume, LogProbe, available_port
 
 import pytest
 

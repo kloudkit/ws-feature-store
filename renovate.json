@@ -4,12 +4,6 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^prek\\.toml$/"],
-      "matchStrings": ["repo = \"https://github.com/(?<depName>[^\"\\n]+)\"\\nrev = \"(?<currentValue>[^\"\\n]+)\""],
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
       "managerFilePatterns": ["/^pyproject\\.toml$/"],
       "matchStrings": ["image = \"(?<depName>[^\":]+):(?<currentValue>[^\"]+)\""],
       "datasourceTemplate": "docker"

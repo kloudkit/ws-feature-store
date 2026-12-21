@@ -20,7 +20,7 @@ jq = ">=1.8.2,<2"
 python = "*"
 
 [feature.test.pypi-dependencies]
-testshed = ">=0.2.1"
+testshed = ">=0.2.2"
 
 [feature.test.tasks]
 test = "pytest"

@@ -13,6 +13,7 @@ jobs:
   lint:
     name: 🧹 Lint
     runs-on: ubuntu-26.04
+    if: github.actor != 'renovate[bot]'
     timeout-minutes: 10
     steps:
       - name: 📥 Checkout repository
@@ -22,18 +23,14 @@ jobs:
         uses: j178/prek-action@v3.1.2
 
   packages:
-    name: 📦 Packages ${{ matrix.subdir }}
+    name: 📦 Packages ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     needs: lint
 
     strategy:
       matrix:
-        include:
-          - subdir: linux-64
-            runner: ubuntu-26.04
-          - subdir: linux-aarch64
-            runner: ubuntu-26.04-arm
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
 
     steps:
       - name: 📥 Checkout repository
@@ -48,7 +45,7 @@ jobs:
       - name: 📤 Upload packages
         uses: actions/upload-artifact@v7
         with:
-          name: packages-${{ matrix.subdir }}
+          name: packages-${{ matrix.runner }}
           path: output/*/*.conda
           if-no-files-found: error
           retention-days: 1
@@ -111,11 +108,7 @@ jobs:
           tags: ${{ env.TAG }}
 
       - name: 🧪 Test the store
-        run: pixi run test
-        env:
-          PYTEST_ADDOPTS: >-
-            --shed-image=${{ env.TAG }}
-            --shed-pull-policy=always
+        run: pixi run test --shed-image="${TAG}" --shed-pull-policy=always
 
       - name: 🏷️ Tag the image by date
         run: docker buildx imagetools create -t "${TAG%:*}:v$(date ${{ inputs.monthly && '+%Y.%m' || '+%Y.%m.%d' }})" "${TAG}"

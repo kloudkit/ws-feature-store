@@ -85,7 +85,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/python_abi-3.13-9_cp313.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
-      - pypi: https://files.pythonhosted.org/packages/0a/b8/e01d10aaf5fd4b4f82d32ef9cf62cf5eaef1d8f0b6a30eba2eabc59045ca/testshed-0.2.1-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/07/5f/3dfc285c56b02a2c776023e1aba27c0e2d8e6264e0f3506cb4b3baa1e1da/testshed-0.2.2-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/13/c2/62015187d0e986dafc530ea4df390fce3d3379c744959148806668d40ab9/pydantic_core-2.50.5-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/21/59/0a22abdaa8c34c1daa886001c3f238e9b09dbaeaa75febf7f8f203520774/charset_normalizer-3.5.3-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl
@@ -137,7 +137,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/python_abi-3.13-9_cp313.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
-      - pypi: https://files.pythonhosted.org/packages/0a/b8/e01d10aaf5fd4b4f82d32ef9cf62cf5eaef1d8f0b6a30eba2eabc59045ca/testshed-0.2.1-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/07/5f/3dfc285c56b02a2c776023e1aba27c0e2d8e6264e0f3506cb4b3baa1e1da/testshed-0.2.2-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl
@@ -996,10 +996,10 @@ packages:
   run_exports: {}
   size: 119208
   timestamp: 1792758382821
-- pypi: https://files.pythonhosted.org/packages/0a/b8/e01d10aaf5fd4b4f82d32ef9cf62cf5eaef1d8f0b6a30eba2eabc59045ca/testshed-0.2.1-py3-none-any.whl
+- pypi: https://files.pythonhosted.org/packages/07/5f/3dfc285c56b02a2c776023e1aba27c0e2d8e6264e0f3506cb4b3baa1e1da/testshed-0.2.2-py3-none-any.whl
   name: testshed
-  version: 0.2.1
-  sha256: 0c5cf597d90e3d6dd6e801a4e0dafe7a4597f15a3104bfa5a449e914895cab2f
+  version: 0.2.2
+  sha256: 72faa7b25262dc7c9e73acb66bdd34da58cb3e3a992c43f507e49a844340b58c
   requires_dist:
   - playwright==1.65.2
   - pytest>=9.2.0
