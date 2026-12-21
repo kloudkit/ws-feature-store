@@ -1,2 +1,9 @@
+.pixi/
+.pytest_cache/
 CLAUDE.md
+__pycache__/
+channels/
+lock/
+output/
 src/private.asc
+store/

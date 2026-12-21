@@ -1,0 +1,42 @@
+context:
+  entry: ${{ load_from_file(env.get("STORE", default="src/store.yaml")).kloudkit["php-gd"] }}
+  line: ${{ (entry.version | split("."))[0] }}.${{ (entry.version | split("."))[1] }}
+
+package:
+  name: php-gd
+  version: ${{ entry.version }}
+
+source:
+  url: ${{ entry.url | replace("{version}", entry.version) }}
+  sha256: ${{ entry.sha256 }}
+
+build:
+  number: 0
+  script:
+    - cd ext/gd
+    - phpize
+    - >-
+      GDLIB_CFLAGS="-I$PREFIX/include" GDLIB_LIBS="-L$PREFIX/lib -lgd"
+      ./configure --with-php-config="$PREFIX/bin/php-config" --enable-gd --with-external-gd
+    - make -j"$CPU_COUNT"
+    - make install
+
+requirements:
+  build:
+    - ${{ compiler("c") }}
+    - autoconf
+    - make
+  host:
+    - php ${{ line }}.*
+    - libgd
+  run:
+    - ${{ pin_compatible("php", lower_bound="x.x", upper_bound="x.x") }}
+
+tests:
+  - script:
+      - php -d extension=gd -m | grep -x gd
+
+about:
+  homepage: https://www.php.net/manual/en/book.image.php
+  license: PHP-3.01
+  summary: The PHP gd extension against conda-forge libgd, built by KloudKIT for conda-forge php

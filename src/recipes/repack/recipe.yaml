@@ -1,0 +1,54 @@
+context:
+  entry: ${{ load_from_file(env.get("STORE", default="src/store.yaml")).kloudkit[name] }}
+  arch: ${{ "arm64" if target_platform == "linux-aarch64" else "amd64" }}
+  plugin: ${{ entry.plugin | default("") }}
+  depends: ${{ entry.depends | default("") }}
+  noarch: ${{ entry.noarch | default(false) }}
+
+package:
+  name: ${{ name }}
+  version: ${{ entry.version }}
+
+source:
+  url: ${{ entry.url | replace("{version}", entry.version) | replace("{arch}", arch) }}
+  sha256: ${{ entry.sha256 if entry.sha256 is string else entry.sha256[target_platform] }}
+  target_directory: payload
+
+build:
+  number: 0
+  noarch: ${{ "generic" if noarch }}
+  skip: ${{ noarch and target_platform != "linux-64" }}
+  dynamic_linking:
+    binary_relocation: false
+  prefix_detection:
+    ignore: true
+  script:
+    env:
+      BIN: ${{ entry.bin | default("") }}
+      PLUGIN: ${{ plugin }}
+    content: |
+      cd payload
+      if [ -n "${PLUGIN:-}" ]; then
+        mkdir -p "$PREFIX/share/helm/plugins"
+        cp -R . "$PREFIX/share/helm/plugins/$PLUGIN"
+      else
+        install -Dm755 "$(find . -type f \( -name "$BIN" -o -name "$BIN-*" -o -name "$BIN.*" \) -print -quit)" "$PREFIX/bin/$BIN"
+      fi
+
+requirements:
+  run:
+    - if: depends
+      then: ${{ depends }}
+
+tests:
+  - if: plugin
+    then:
+      script:
+        - test -f "$PREFIX/share/helm/plugins/${{ plugin }}/plugin.yaml"
+        - test ! -e "$PREFIX/share/helm/plugins/${{ plugin }}/build_env.sh"
+    else:
+      script:
+        - ${{ entry.bin }} ${{ entry.test | default("--version") }}
+
+about:
+  summary: ${{ name }} repacked from its upstream release by KloudKIT
