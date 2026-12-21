@@ -1,2 +1,8 @@
+.pixi/
 CLAUDE.md
+channels/
+lock/
+manifest.json
+output/
 src/private.asc
+store/

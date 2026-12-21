@@ -4,6 +4,12 @@
   "customManagers": [
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^prek\\.toml$/"],
+      "matchStrings": ["repo = \"https://github.com/(?<depName>[^\"\\n]+)\"\\nrev = \"(?<currentValue>[^\"\\n]+)\""],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
       "fileMatch": ["^Dockerfile$"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>.*?) depName=(?<depName>.*?)\\nARG \\w+=(?<currentValue>.*)\\n"

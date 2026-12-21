@@ -1,0 +1,38 @@
+context:
+  version: ${{ env.get("STORE_VERSION") }}
+
+package:
+  name: php-pcov
+  version: ${{ version }}
+
+source:
+  url: ${{ env.get("STORE_URL") }}
+  sha256: ${{ env.get("STORE_SHA256") }}
+
+build:
+  number: 0
+  script:
+    - cd pcov-${{ version }}
+    - phpize
+    - ./configure --with-php-config="$PREFIX/bin/php-config" --enable-pcov
+    - make -j"$CPU_COUNT"
+    - make install
+
+requirements:
+  build:
+    - ${{ compiler("c") }}
+    - autoconf
+    - make
+  host:
+    - php
+  run:
+    - ${{ pin_compatible("php", lower_bound="x.x", upper_bound="x.x") }}
+
+tests:
+  - script:
+      - php -d extension=pcov -m | grep -x pcov
+
+about:
+  homepage: https://github.com/krakjoe/pcov
+  license: PHP-3.01
+  summary: Code coverage driver for PHP, built by KloudKIT for conda-forge php

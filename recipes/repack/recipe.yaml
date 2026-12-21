@@ -1,0 +1,65 @@
+context:
+  name: ${{ env.get("STORE_NAME") }}
+  version: ${{ env.get("STORE_VERSION") }}
+  url: ${{ env.get("STORE_URL") }}
+  bin: ${{ env.get("STORE_BIN", default="") }}
+  plugin: ${{ env.get("STORE_PLUGIN", default="") }}
+  noarch: ${{ env.get("STORE_NOARCH", default="") }}
+  depends: ${{ env.get("STORE_DEPENDS", default="") }}
+  test_args: ${{ env.get("STORE_TEST") }}
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: ${{ url }}
+  sha256: ${{ env.get("STORE_SHA256") }}
+
+build:
+  number: 0
+  noarch: ${{ "generic" if noarch == "true" }}
+  dynamic_linking:
+    binary_relocation: false
+  prefix_detection:
+    ignore: true
+  script:
+    env:
+      BIN: ${{ bin }}
+      PLUGIN: ${{ plugin }}
+      FILE: ${{ url | split("/") | last }}
+    content: |
+      set -euo pipefail
+      if [ -n "${PLUGIN:-}" ]; then
+        dir="$(dirname "$(find . -name plugin.yaml -print -quit)")"
+        mkdir -p "$PREFIX/share/helm/plugins/$PLUGIN"
+        cp -R "$dir/." "$PREFIX/share/helm/plugins/$PLUGIN/"
+      elif [ -f "$FILE" ]; then
+        install -Dm755 "$FILE" "$PREFIX/bin/$BIN"
+      else
+        install -Dm755 "$(find . -type f -name "$BIN" -print -quit)" "$PREFIX/bin/$BIN"
+      fi
+
+requirements:
+  run:
+    - if: depends
+      then: ${{ depends }}
+
+tests:
+  - if: plugin
+    then:
+      package_contents:
+        files:
+          - share/helm/plugins/${{ plugin }}/plugin.yaml
+    else:
+      package_contents:
+        bin:
+          - ${{ bin }}
+  - if: not plugin
+    then:
+      script:
+        - ${{ bin }} ${{ test_args }}
+
+about:
+  homepage: ${{ url }}
+  summary: ${{ name }} ${{ version }} repacked from its upstream release by KloudKIT

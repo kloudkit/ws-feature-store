@@ -12,29 +12,120 @@ on:
 jobs:
   lint:
     name: 🧹 Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
     if: github.actor != 'renovate[bot]'
     steps:
       - name: 📥 Checkout repository
         uses: actions/checkout@v7
 
       - name: 🧹 Lint
-        uses: j178/prek-action@v3.1.0
+        uses: j178/prek-action@v3.1.2
 
-  build:
-    name: 🐳 Docker Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+  packages:
+    name: 📦 Packages ${{ matrix.subdir }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     needs:
       - lint
+
+    strategy:
+      matrix:
+        include:
+          - subdir: linux-64
+            runner: ubuntu-26.04
+          - subdir: linux-aarch64
+            runner: ubuntu-26.04-arm
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
+
+      - name: 🧰 Set up pixi
+        uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          activate-environment: true
+
+      - name: 📦 Build and test the KloudKIT packages
+        run: |
+          pixi run build
+          find output -mindepth 2 -maxdepth 2 -name '*.conda' \
+            | tar -cf "packages-${{ matrix.subdir }}.tar" -T -
+
+      - name: 📤 Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.subdir }}
+          path: packages-${{ matrix.subdir }}.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  store:
+    name: 🏪 Store
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    needs:
+      - packages
 
     permissions:
       contents: write
       packages: write
 
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      WORKSPACE_IMAGE: ghcr.io/kloudkit/workspace:dev
+
     steps:
       - name: 📥 Checkout repository
         uses: actions/checkout@v7
+
+      - name: 🧹 Prepare the runner
+        uses: kloudkit/ws-meta/.github/actions/prepare-runner@main
+        with:
+          swap: ""
+
+      - name: 🧰 Set up pixi
+        uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          activate-environment: true
+
+      - name: 📥 Download packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          merge-multiple: true
+
+      - name: 📚 Lock and collect both channels
+        run: |
+          for archive in packages-*.tar; do tar -xf "${archive}"; done
+          pixi run collect
+
+      - name: 📤 Publish into an OCI layout
+        run: pixi run publish --oci-layout store
+
+      - name: 📋 Write the manifest
+        run: |
+          jq -n \
+            --arg built "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --argjson names "$(yq -o json -I 0 '.[] |= keys' store.yaml)" '
+              {
+                built: $built,
+                packages: [inputs
+                  | (input_filename | split("/")) as [$root, $channel, $subdir]
+                  | (.packages // {}) + (.["packages.conda"] // {}) | .[]
+                  | select(.name as $name | $names[$channel] | index($name))
+                  | {name, version, architecture: $subdir, type: $channel}
+                ] | unique | sort_by(.name, .architecture, .version)
+              }
+            ' channels/*/*/repodata.json > manifest.json
+          jq '.packages | length' manifest.json
+
+      - name: 📦 Stage a one-package channel and free the channels
+        run: |
+          mkdir -p one/conda-forge/{linux-64,linux-aarch64,noarch}
+          cp channels/conda-forge/linux-64/gh-[0-9]*.conda one/conda-forge/linux-64/
+          rattler-index fs one/conda-forge
+          rm -rf channels output
 
       - name: 📅 Generate date tag
         id: date
@@ -45,7 +136,6 @@ jobs:
             echo "version=v$(date +'%Y.%m.%d')" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
 
       - name: 🔑 Login to GHCR
@@ -59,47 +149,115 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ env.IMAGE }}
           flavor: |
             latest=false
           tags: |
-            type=raw,value=latest
-            type=raw,value=${{ steps.date.outputs.version }}
+            type=sha
 
       - name: 🐳 Docker Build & Push
         uses: docker/build-push-action@v7
-        id: docker_build
         env:
           DOCKER_BUILD_SUMMARY: true
         with:
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
           context: .
           labels: ${{ steps.meta.outputs.labels }}
           platforms: linux/amd64,linux/arm64
           provenance: false
           push: true
-          secrets: |
-            "GPG_KLOUDKIT_PRIVATE=${{ secrets.GPG_KLOUDKIT_PRIVATE }}"
           tags: ${{ steps.meta.outputs.tags }}
 
-      - name: 📋 Extract manifest from image
+      - name: 🔐 Issue a throwaway certificate
+        working-directory: ${{ runner.temp }}
         run: |
-          set -euo pipefail
-          docker pull --platform linux/amd64 ghcr.io/${{ github.repository }}:latest
-          container_id=$(docker create ghcr.io/${{ github.repository }}:latest)
-          docker cp "$container_id:/usr/share/nginx/html/manifest.json" manifest.json
-          docker rm "$container_id"
+          mkdir tls && cd tls
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
+            -subj /CN=throwaway-ca -keyout ca.key -out ca.crt
+          openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+            -subj /CN=fs.internal -addext subjectAltName=DNS:fs.internal,DNS:registry.internal \
+            -keyout tls.key -out tls.csr
+          openssl x509 -req -in tls.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 1 \
+            -copy_extensions copy -out tls.crt
+          chmod 644 tls.key
+
+      - name: ✅ Check the store offline
+        env:
+          TAG: ${{ steps.meta.outputs.tags }}
+        run: |
+          docker network create --internal store
+          docker run -d --name fs.internal --network store \
+            -v "${RUNNER_TEMP}/tls:/etc/zot/tls:ro" "${TAG}"
+          mkdir -m 777 "${RUNNER_TEMP}/check"
+          docker run --rm --network store \
+            -v "${PWD}:/src:ro" \
+            -v "${RUNNER_TEMP}/tls/ca.crt:/ca.crt:ro" \
+            -v "${RUNNER_TEMP}/check:/check" \
+            -e CHECK_DIR=/check/work \
+            -e PIXI_CACHE_DIR=/check/cache \
+            --entrypoint bash "${WORKSPACE_IMAGE}" /src/scripts/check.sh fs.internal /ca.crt
+          sudo rm -rf "${RUNNER_TEMP}/check"
+          docker rm -f fs.internal
+
+      - name: 🔑 Publish to a registry with credentials
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/registry-test
+          SSL_CERT_FILE: ${{ runner.temp }}/tls/ca.crt
+        run: |
+          auth="${RUNNER_TEMP}/auth"
+          mkdir -p "${auth}"
+          password="$(openssl rand -hex 16)"
+          docker run --rm --entrypoint htpasswd httpd:2-alpine -Bbn ci "${password}" > "${auth}/htpasswd"
+          printf '{"registry.internal": {"BasicHTTP": {"username": "ci", "password": "%s"}}}' \
+            "${password}" > "${auth}/rattler.json"
+          chmod 644 "${auth}/rattler.json"
+
+          docker network create registry
+          docker run -d --name registry.internal --network registry -p 5000:443 \
+            -v "${RUNNER_TEMP}/tls:/certs:ro" -v "${auth}:/auth:ro" \
+            -e REGISTRY_HTTP_ADDR=:443 \
+            -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/tls.crt \
+            -e REGISTRY_HTTP_TLS_KEY=/certs/tls.key \
+            -e REGISTRY_AUTH=htpasswd \
+            -e REGISTRY_AUTH_HTPASSWD_REALM=store \
+            -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd \
+            registry:3
+          echo "127.0.0.1 registry.internal" | sudo tee -a /etc/hosts
+          curl -sS --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null https://registry.internal:5000/v2/
+
+          oras login --username ci --password-stdin registry.internal:5000 <<< "${password}"
+          CHANNELS=one scripts/publish.sh registry.internal:5000/one
+
+          docker run --rm --network registry \
+            -v "${RUNNER_TEMP}/tls/ca.crt:/ca.crt:ro" \
+            -v "${auth}/rattler.json:/auth.json:ro" \
+            -e RATTLER_AUTH_FILE=/auth.json \
+            -e PIXI_HOME=/tmp/pixi \
+            --entrypoint bash "${WORKSPACE_IMAGE}" -c '
+              set -euo pipefail
+              sudo cp /ca.crt /usr/local/share/ca-certificates/store.crt
+              sudo update-ca-certificates > /dev/null
+              mkdir -p "${PIXI_HOME}"
+              echo "tls-root-certs = \"system\"" > "${PIXI_HOME}/config.toml"
+              pixi global install -c oci://registry.internal/one/conda-forge gh
+              "${PIXI_HOME}/bin/gh" --version
+            '
+          docker rm -f registry.internal
+
+      - name: 🏷️ Tag the image by date
+        env:
+          TAG: ${{ steps.meta.outputs.tags }}
+          VERSION: ${{ steps.date.outputs.version }}
+        run: docker buildx imagetools create -t "${IMAGE}:${VERSION}" "${TAG}"
 
       - name: 📝 Generate release body
         id: release_body
         run: |
           body=$(jq -r '
             "Built: \(.built)\n\n" +
-            "| Name | Version | Architecture | Type | Link |\n" +
-            "|------|---------|--------------|------|------|\n" +
+            "| Name | Version | Architecture | Channel |\n" +
+            "|------|---------|--------------|---------|\n" +
             ([.packages[] |
-              "| \(.name) | \(.version // "-") | \(.architecture // "-") | \(.type) | `\(.link)` |"
+              "| \(.name) | \(.version) | \(.architecture) | \(.type) |"
             ] | join("\n"))
           ' manifest.json)
           delimiter=$(openssl rand -hex 16)

@@ -8,8 +8,8 @@ on:
 
 jobs:
   update:
-    name: 🔄 Update versions & checksums
-    runs-on: ubuntu-latest
+    name: 🔄 Update repacked versions & checksums
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
 
     steps:
@@ -18,16 +18,19 @@ jobs:
         with:
           token: ${{ secrets.KLOUD_BOT_ORG_PAT }}
 
-      - name: 🔄 Update package versions
-        run: ./scripts/update-versions.sh
+      - name: 🧰 Set up pixi
+        uses: prefix-dev/setup-pixi@v0.11.4
 
-      - name: 🔄 Update artifact checksums
-        run: ./scripts/update-artifact-checksums.sh
+      - name: 🔄 Update store.yaml
+        run: pixi run update
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 📝 Commit changes
         uses: kloudkit/ws-meta/.github/actions/commit-and-push@main
         with:
-          message: 🔄 Update package versions & artifact checksums
+          message: 🔄 Update repacked package versions & checksums
+          paths: store.yaml
 
       - name: 🚀 Trigger build
         run: gh workflow run ci.yaml -f monthly=true
