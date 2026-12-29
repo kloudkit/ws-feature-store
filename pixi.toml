@@ -10,7 +10,7 @@ publish = "src/scripts/publish.sh"
 update = "src/scripts/update.sh"
 
 [dependencies]
-rattler-build = ">=0.81.0,<0.82"
+rattler-build = ">=0.82,<0.83"
 rattler-index = ">=0.34.12,<0.35"
 oras = ">=1.3.6,<2"
 go-yq = ">=4.55.1,<5"
